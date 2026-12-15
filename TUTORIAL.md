@@ -105,11 +105,12 @@ Here's what you need to know:
 The **Timeout** field in the app controls how long the capture tool runs
 before it kills the game process automatically.
 
-- **600** (default) = 10 minutes. Gives you 3–5 reconnection cycles,
+- **600** = 10 minutes. Gives you 3–5 reconnection cycles,
   enough for most focused tasks.
 - **1800** = 30 minutes. Good for longer sessions (city replication,
   extended combat).
 - **3600** = 1 hour. For marathon capture sessions.
+- **7200** (default) = 2 hours. The most the field allows.
 - You can always stop manually with **Stop Session** — the timeout is
   just a safety net so the game doesn't run forever if you forget.
 

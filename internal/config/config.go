@@ -10,6 +10,10 @@ import (
 
 const DefaultHotkey = "F8"
 
+// DefaultTimeout is the capture timeout in seconds (2 hours), the most the
+// window's Timeout field allows.
+const DefaultTimeout = 7200
+
 // Video settings. Video is opt-in: VideoAllowed is false until the player turns
 // it on.
 const (
@@ -95,7 +99,7 @@ func Load() Settings {
 		s.OutputDir = DefaultOutputDir()
 	}
 	if s.Timeout == 0 {
-		s.Timeout = 600
+		s.Timeout = DefaultTimeout
 	}
 	if s.VideoAudio != VideoAudioNone {
 		s.VideoAudio = VideoAudioGame

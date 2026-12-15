@@ -30,6 +30,14 @@ func TestAIOffByDefaultAndSettingsPrivate(t *testing.T) {
 	}
 }
 
+// A fresh install gets the longest timeout the window allows.
+func TestTimeoutDefaultsToMaximum(t *testing.T) {
+	t.Setenv("AZOTH_CAPTURE_DATA", t.TempDir())
+	if got := Load().Timeout; got != DefaultTimeout {
+		t.Errorf("Timeout = %d, want %d", got, DefaultTimeout)
+	}
+}
+
 // Video is opt-in: a fresh install must not record video, and its other
 // settings get safe defaults (the game's sound only, F9).
 func TestVideoIsOffByDefault(t *testing.T) {

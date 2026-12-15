@@ -40,7 +40,7 @@
     schema: 1, phase: "idle", name: "", activity: "", started_ms: 0, stopped_ms: 0, targets: [], steps: [],
     next_id: 1, exported: false, saved_ms: 0, export_dir: "", draft_error: "",
   };
-  const set = { hotkey: "F8", always_on_top: false, output_dir: "C:\\Users\\you\\Documents\\Azoth Captures", exe_path: "", timeout: 600, one_per_endpoint: false };
+  const set = { hotkey: "F8", always_on_top: false, output_dir: "C:\\Users\\you\\Documents\\Azoth Captures", exe_path: "", timeout: 7200, one_per_endpoint: false };
   const emit = () => bus.emitLocal("state", JSON.parse(JSON.stringify(S)));
   const snap = () => JSON.parse(JSON.stringify(S));
   const slug = (a) => a.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

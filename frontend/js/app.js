@@ -4,10 +4,11 @@
   const B = window.CaptureBridge;
   const api = B.api;
   const $ = (id) => document.getElementById(id);
+  const DEFAULT_TIMEOUT = 7200; // seconds; matches config.DefaultTimeout
 
   let S = null;
   let activities = [];
-  let settings = { hotkey: "F8", output_dir: "", exe_path: "", timeout: 600, one_per_endpoint: false };
+  let settings = { hotkey: "F8", output_dir: "", exe_path: "", timeout: DEFAULT_TIMEOUT, one_per_endpoint: false };
   let hotkeyErr = "";
   let platform = "";
   let video = null; // VideoStatus from the app; null until Boot
@@ -202,7 +203,7 @@
     let name = $("in-name").value.trim();
     if (!name) name = await api.SuggestName($("in-activity").value);
     const activity = $("in-activity").value;
-    const timeout = parseInt($("cap-timeout").value) || 600;
+    const timeout = parseInt($("cap-timeout").value) || DEFAULT_TIMEOUT;
     const onePerEP = $("cap-oneperep").checked;
 
     starting = true;
