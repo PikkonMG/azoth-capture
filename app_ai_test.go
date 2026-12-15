@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,7 @@ func TestAIMarksNeedVideoAndHideTheKey(t *testing.T) {
 
 // The window draws the AI panel from Boot's "ai" field.
 func TestBootSendsAIStatus(t *testing.T) {
+	putFakeCLIOnPath(t, aimarks.CLIClaude)
 	a := newTestApp(t)
 	a.cap = capture.New(t.TempDir(), func(string) {}, func(capture.Status) {})
 	a.set.AI.APIKey = "sk-secret"
@@ -128,4 +130,20 @@ func TestDecideAIDraftWritesSteps(t *testing.T) {
 	if err != nil || !found || saved.Drafts[0].Status != aimarks.StatusAccepted || saved.Drafts[1].Status != aimarks.StatusRejected {
 		t.Errorf("saved drafts = %+v, %v, %v", saved.Drafts, found, err)
 	}
+}
+
+// putFakeCLIOnPath makes PATH hold only an empty program named name, so
+// aimarks.InstalledCLIs finds that CLI on any machine. Windows finds programs
+// by extension, Linux by the executable bit.
+func putFakeCLIOnPath(t *testing.T, name string) {
+	t.Helper()
+	const windowsProgramExt = ".bat"
+	if runtime.GOOS == "windows" {
+		name += windowsProgramExt
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, name), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
 }
