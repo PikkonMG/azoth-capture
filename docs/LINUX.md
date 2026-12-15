@@ -195,6 +195,25 @@ wails build -platform linux/amd64 -tags webkit2_41
 With plain `go build`, use `-tags "desktop,production,webkit2_41"`. Leave the
 tag out only if your system has the older WebKitGTK 4.0 packages.
 
+### AppImage
+
+The AppImage carries its own GTK and WebKit, so it starts on distributions
+that do not have them installed. To pack one, build as above and then run:
+
+```bash
+build/linux/appimage.sh
+```
+
+The script downloads linuxdeploy, its GTK plugin and the AppImage runtime,
+checks each against a pinned SHA-256 sum, and writes
+`build/bin/AzothCapture-x86_64.AppImage`. The
+AppImage needs at least the glibc of the system that built it, so the
+`appimage` workflow builds it on Ubuntu 22.04. Pushing an `appimage-v*` tag
+publishes it as a GitHub release.
+
+The AppImage keeps its files (the capture environment and its logs) in the
+folder that holds the `.AppImage` file, because its own folder is read-only.
+
 ## What it downloads
 
 On first start it downloads, over HTTPS and into the app's own folder:

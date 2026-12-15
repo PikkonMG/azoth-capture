@@ -1,0 +1,70 @@
+name: appimage
+
+# Builds only the Linux AppImage. A push to main or a manual run uploads it as
+# a workflow artifact. Pushing an appimage-v* tag also publishes it as a GitHub
+# release. That tag does not match release.yml's v* tags, so it starts no
+# Windows build.
+on:
+  push:
+    branches: [main]
+    tags: ["appimage-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    # The AppImage needs at least the glibc of the system it is built on, so
+    # build on the oldest Ubuntu runner that has WebKitGTK 4.1.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install GTK and WebKit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      # Wails defaults to WebKitGTK 4.0; Ubuntu ships 4.1, so every Go step
+      # that compiles the window code needs the webkit2_41 tag.
+      - name: Vet and test
+        run: |
+          go vet -tags webkit2_41 ./...
+          go test -tags webkit2_41 ./...
+
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+
+      - name: Build
+        run: wails build -platform linux/amd64 -tags webkit2_41
+
+      - name: Pack AppImage
+        run: build/linux/appimage.sh
+
+      - name: Checksum
+        run: |
+          cd build/bin
+          sha256sum AzothCapture-x86_64.AppImage > SHA256SUMS-appimage.txt
+          cat SHA256SUMS-appimage.txt
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AzothCapture-AppImage
+          path: |
+            build/bin/AzothCapture-x86_64.AppImage
+            build/bin/SHA256SUMS-appimage.txt
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/appimage-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            build/bin/AzothCapture-x86_64.AppImage build/bin/SHA256SUMS-appimage.txt \
+            --title "Azoth Capture ${{ github.ref_name }}" \
+            --notes "Linux AppImage. Make it executable with \`chmod +x AzothCapture-x86_64.AppImage\`, then start it. The app keeps its files in the folder that holds the AppImage. Check the download against SHA256SUMS-appimage.txt."

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Azoth Capture
+Comment=Packet capture and step journal for the Azoth project
+Exec=AzothCapture
+Icon=AzothCapture
+Terminal=false
+Categories=Utility;

@@ -98,7 +98,15 @@ func (a *App) emit(name string, data ...any) {
 	}
 }
 
+// appImageEnv is set by the AppImage runtime to the path of the .AppImage
+// file. Inside an AppImage the executable sits in a read-only mount that moves
+// on every start, so the app keeps its files beside the .AppImage file.
+const appImageEnv = "APPIMAGE"
+
 func (a *App) appDir() string {
+	if appImage := os.Getenv(appImageEnv); appImage != "" {
+		return filepath.Dir(appImage)
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return "."
