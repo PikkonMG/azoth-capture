@@ -161,8 +161,9 @@ func piArgs(a []string, c Config, prompt string, images []string) []string {
 }
 
 // InstalledCLIs lists the CLIs found on PATH, so the window offers only those.
+// With none it is empty, never nil: nil reaches the window as null.
 func InstalledCLIs() []string {
-	var out []string
+	out := []string{}
 	for _, n := range CLINames() {
 		if _, err := exec.LookPath(cliSpecs[n].bin); err == nil {
 			out = append(out, n)

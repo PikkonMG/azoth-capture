@@ -65,6 +65,21 @@ func TestBootSendsAIStatus(t *testing.T) {
 	}
 }
 
+// With no AI CLI installed the window must get an empty list: it reads the
+// list's length, and null stops every redraw.
+func TestBootSendsEmptyCLIListWithoutCLIs(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	a := newTestApp(t)
+	a.cap = capture.New(t.TempDir(), func(string) {}, func(capture.Status) {})
+	b, err := json.Marshal(a.Boot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"clis":[]`) {
+		t.Errorf("boot = %s", b)
+	}
+}
+
 func TestRunAIMarksNeedsStoppedSession(t *testing.T) {
 	a := newTestApp(t)
 	if _, err := a.RunAIMarks(); !errors.Is(err, errAINoSession) {
