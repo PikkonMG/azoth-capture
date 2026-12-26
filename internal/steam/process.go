@@ -85,7 +85,8 @@ func programFile(procDir string) (string, bool) {
 		return "", false
 	}
 	first, _, _ := strings.Cut(string(cmdline), "\x00")
-	exe, ok := linuxPath(first)
+	env, _ := readEnv(procDir) // without it, only paths on Z: can be read
+	exe, ok := linuxPath(first, winePrefix(env))
 	if !ok {
 		return "", false
 	}
@@ -109,25 +110,41 @@ func inspect(procDir string, pid int) (Running, error) {
 	}
 	g.Exe = exe
 
-	environ, err := os.ReadFile(filepath.Join(procDir, "environ"))
+	env, err := readEnv(procDir)
 	if err != nil {
 		return g, fmt.Errorf("cannot read the game's environment: %w", err)
 	}
-	for _, kv := range strings.Split(string(environ), "\x00") {
-		if kv != "" {
-			g.Env = append(g.Env, kv)
-		}
-	}
-	g.Prefix = envValue(g.Env, "WINEPREFIX")
-	if g.Prefix == "" {
-		g.Prefix = filepath.Join(envValue(g.Env, "HOME"), ".wine") // Wine's default
-	}
+	g.Env = env
+	g.Prefix = winePrefix(env)
 	if !dirExists(g.Prefix) { // a path only a container sees
 		g.Prefix = ""
 	}
 	g.Wine = wineProgram(g.Env, filepath.Join(procDir, "exe"))
 	g.Contained = !sameMounts(procDir)
 	return g, nil
+}
+
+// readEnv is the environment a process was started with.
+func readEnv(procDir string) ([]string, error) {
+	environ, err := os.ReadFile(filepath.Join(procDir, "environ"))
+	if err != nil {
+		return nil, err
+	}
+	var env []string
+	for _, kv := range strings.Split(string(environ), "\x00") {
+		if kv != "" {
+			env = append(env, kv)
+		}
+	}
+	return env, nil
+}
+
+// winePrefix is the Wine prefix a program with this environment uses.
+func winePrefix(env []string) string {
+	if p := envValue(env, "WINEPREFIX"); p != "" {
+		return p
+	}
+	return filepath.Join(envValue(env, "HOME"), ".wine") // Wine's default
 }
 
 // wineProgram finds the Wine the game runs with: WINELOADER, which Wine sets
@@ -165,10 +182,24 @@ func envValue(env []string, key string) string {
 	return ""
 }
 
-// linuxPath turns a Wine "Z:\..." path into a Linux path.
-func linuxPath(winPath string) (string, bool) {
-	if len(winPath) < 3 || !strings.EqualFold(winPath[:3], `Z:\`) {
+// rootDrive is the drive Wine maps to the root of the Linux file system.
+const rootDrive = "z:"
+
+// linuxPath turns a Wine path such as "Z:\..." or "S:\..." into a Linux path.
+// Every drive but Z: is looked up in the prefix, where Wine keeps a link for
+// each one; Proton uses S: for the game's Steam library.
+func linuxPath(winPath, prefix string) (string, bool) {
+	drive, rest, ok := strings.Cut(winPath, `\`)
+	if !ok || len(drive) != len(rootDrive) || drive[1] != ':' {
 		return "", false
 	}
-	return "/" + strings.ReplaceAll(winPath[3:], `\`, "/"), true
+	root := "/"
+	if drive = strings.ToLower(drive); drive != rootDrive {
+		target, err := filepath.EvalSymlinks(filepath.Join(prefix, "dosdevices", drive))
+		if err != nil {
+			return "", false
+		}
+		root = target
+	}
+	return filepath.Join(root, strings.ReplaceAll(rest, `\`, "/")), true
 }

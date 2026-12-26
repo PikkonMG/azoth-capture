@@ -94,12 +94,34 @@ func TestLinuxPath(t *testing.T) {
 		`Z:\mnt\Games\New World\Bin64\NewWorld.exe`: "/mnt/Games/New World/Bin64/NewWorld.exe",
 		`z:\home\me\NewWorld.exe`:                   "/home/me/NewWorld.exe",
 	} {
-		if got, ok := linuxPath(in); !ok || got != want {
+		if got, ok := linuxPath(in, t.TempDir()); !ok || got != want {
 			t.Errorf("linuxPath(%q) = %q, %v; want %q", in, got, ok, want)
 		}
 	}
-	if _, ok := linuxPath(`C:\Program Files\NewWorld.exe`); ok {
-		t.Error("a path on a Wine-only drive has no Linux path")
+	if _, ok := linuxPath(`C:\Program Files\NewWorld.exe`, t.TempDir()); ok {
+		t.Error("a path on a drive the prefix does not have was accepted")
+	}
+}
+
+// Proton can start the game from its own drive for the Steam library, S:,
+// which is a link in the prefix.
+func TestFindGameOnAProtonDrive(t *testing.T) {
+	ours, _ := os.Readlink("/proc/self/ns/mnt")
+	procDir, exe, _, prefix := fakeProc(t, GameProcess, nil, ours)
+	library := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
+	drives := filepath.Join(prefix, "dosdevices")
+	if err := os.MkdirAll(drives, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(library, filepath.Join(drives, "s:")); err != nil {
+		t.Fatal(err)
+	}
+	cmdline := `S:\New World\Bin64\` + GameProcess + "\x00"
+	if err := os.WriteFile(filepath.Join(procDir, "cmdline"), []byte(cmdline), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if g, err := findGame(filepath.Dir(procDir), exe); err != nil || !SameGame(g.Exe, exe) {
+		t.Errorf("game = %+v, %v; want %s", g, err, exe)
 	}
 }
 
