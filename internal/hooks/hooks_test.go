@@ -23,19 +23,18 @@ func noise(n int) []byte {
 	return b
 }
 
-func TestResolveFindsAllThreeWhateverTheDisplacements(t *testing.T) {
+func TestResolveFindsBothWhateverTheDisplacements(t *testing.T) {
 	const textVA = 0x140001000
 	for _, fill := range []byte{0x00, 0xAB, 0xFF} {
 		buf := noise(1 << 20)
 		plant(buf, 0x1000, parseSig("r", sigSSLRead), fill)
 		plant(buf, 0x1640, parseSig("w", sigSSLWrite), fill)
-		plant(buf, 0x2000, parseSig("k", sigKeylog), fill)
 
 		got, err := resolve(buf, textVA)
 		if err != nil {
 			t.Fatalf("fill %#x: %v", fill, err)
 		}
-		want := Addrs{SSLRead: textVA + 0x1000, SSLWrite: textVA + 0x1640, Keylog: textVA + 0x2000}
+		want := Addrs{SSLRead: textVA + 0x1000, SSLWrite: textVA + 0x1640}
 		if got != want {
 			t.Fatalf("fill %#x: got %+v, want %+v", fill, got, want)
 		}
@@ -45,11 +44,10 @@ func TestResolveFindsAllThreeWhateverTheDisplacements(t *testing.T) {
 func TestResolveRefusesWhenAFunctionIsMissing(t *testing.T) {
 	buf := noise(1 << 20)
 	plant(buf, 0x1000, parseSig("r", sigSSLRead), 0)
-	plant(buf, 0x1640, parseSig("w", sigSSLWrite), 0)
-	// keylog never planted: the game build changed that function.
+	// SSL_write never planted: the game build changed that function.
 	_, err := resolve(buf, 0x140001000)
-	if err == nil || !strings.Contains(err.Error(), "nss_keylog_int: not found") {
-		t.Fatalf("want a 'not found' error for nss_keylog_int, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "SSL_write: not found") {
+		t.Fatalf("want a 'not found' error for SSL_write, got %v", err)
 	}
 }
 
@@ -58,7 +56,6 @@ func TestResolveRefusesWhenAmbiguous(t *testing.T) {
 	plant(buf, 0x1000, parseSig("r", sigSSLRead), 0)
 	plant(buf, 0x5000, parseSig("r", sigSSLRead), 0)
 	plant(buf, 0x1640, parseSig("w", sigSSLWrite), 0)
-	plant(buf, 0x2000, parseSig("k", sigKeylog), 0)
 	_, err := resolve(buf, 0x140001000)
 	if err == nil || !strings.Contains(err.Error(), "SSL_read: 2 candidates") {
 		t.Fatalf("want an 'ambiguous' error for SSL_read, got %v", err)
@@ -76,7 +73,7 @@ func TestReadAndWriteSignaturesAreDistinct(t *testing.T) {
 }
 
 func TestSignaturesParse(t *testing.T) {
-	for name, s := range map[string]string{"read": sigSSLRead, "write": sigSSLWrite, "keylog": sigKeylog} {
+	for name, s := range map[string]string{"read": sigSSLRead, "write": sigSSLWrite} {
 		p := parseSig(name, s)
 		if len(p.pat) < 64 {
 			t.Errorf("%s: signature is only %d bytes", name, len(p.pat))

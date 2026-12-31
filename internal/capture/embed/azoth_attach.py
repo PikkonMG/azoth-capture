@@ -50,10 +50,10 @@ from pathlib import Path
 import frida
 
 SERVER_PROCESS = "frida-server.exe"
-PRIVATE_UMASK = 0o077  # the key log holds TLS secrets: owner-only files
+PRIVATE_UMASK = 0o077  # the ledger is session data: owner-only files
 LEDGER_FLUSH_SECONDS = 1.0
 SITE_CHECK_SECONDS = 10.0  # how long to wait for the in-memory check verdict
-SITE_NAMES = ("SSL_read", "SSL_write", "nss_keylog")
+SITE_NAMES = ("SSL_read", "SSL_write")
 SITE_VA = re.compile(r"0x[0-9A-F]+")
 SITE_BYTES = re.compile(r"[0-9A-F]{2}( [0-9A-F]{2}){15}")  # 16 bytes, nwHexdump style
 
@@ -133,15 +133,12 @@ class Attach:
         dtls = Path(args.captures_root).resolve() / self.session_name / "dtls"
         dtls.mkdir(parents=True, exist_ok=True)
         self.ledger_path = dtls / "ledger.bin"
-        self.keylog_path = dtls / "keylog.txt"
         self.meta_path = dtls / "meta.json"
         self.ledger_f = None
-        self.keylog_f = None
 
         self.started_at = datetime.now(timezone.utc).isoformat()
         self.ledger_bytes = 0
         self.ledger_batches = 0
-        self.keylog_lines = 0
         self.hooks = None
         self.sites_ok = False
         self.load_error = None
@@ -182,7 +179,6 @@ class Attach:
         print(f"-- attaching to {self.process} (pid {pid})")
 
         self.ledger_f = self.ledger_path.open("ab")
-        self.keylog_f = self.keylog_path.open("a", encoding="ascii")
         print(f"-- ledger: {self.ledger_path}")
 
         fsession = device.attach(pid)
@@ -234,26 +230,18 @@ class Attach:
                 if now - self._last_flush > LEDGER_FLUSH_SECONDS:
                     self.ledger_f.flush()
                     self._last_flush = now
-            elif kind == "dtls_keylog":
-                self.keylog_f.write(
-                    f'{payload.get("label", "")} '
-                    f'{payload.get("cr_hex", "")} '
-                    f'{payload.get("sec_hex", "")}\n')
-                self.keylog_f.flush()
-                self.keylog_lines += 1
             elif kind == "dtls_hook_installed":
                 self.hooks = {k: payload.get(k) for k in
-                              ("ssl_read", "ssl_write", "nss_keylog")}
+                              ("ssl_read", "ssl_write")}
                 print("-- hooks armed:", self.hooks)
 
     def _abandon(self, script, fsession) -> None:
         """Leave without recording: detach, close the sinks, and remove the
-        output files this run created if they are still empty."""
+        ledger file this run created if it is still empty."""
         self._detach(script, fsession)
         self._close_sinks()
-        for path in (self.ledger_path, self.keylog_path):
-            if path.exists() and path.stat().st_size == 0:
-                path.unlink()
+        if self.ledger_path.exists() and self.ledger_path.stat().st_size == 0:
+            self.ledger_path.unlink()
 
     def _detach(self, script, fsession) -> None:
         for closer in (script.unload, fsession.detach):
@@ -264,10 +252,9 @@ class Attach:
 
     def _close_sinks(self) -> None:
         with self.lock:
-            for sink in (self.ledger_f, self.keylog_f):
-                sink.flush()
-                sink.close()
-            self.ledger_f = self.keylog_f = None
+            self.ledger_f.flush()
+            self.ledger_f.close()
+            self.ledger_f = None
 
     def _finish(self, script, fsession) -> None:
         # Flush the agent's staging buffer first, so the last records arrive
@@ -286,7 +273,6 @@ class Attach:
             "hook_sites_verified": self.sites_ok,
             "ledger_bytes": self.ledger_bytes,
             "ledger_batches": self.ledger_batches,
-            "keylog_lines": self.keylog_lines,
             "hooks": self.hooks,
         }
         self.meta_path.write_text(json.dumps(meta, indent=2))
@@ -294,7 +280,6 @@ class Attach:
         print("-- capture summary")
         print(f"   ledger bytes   = {self.ledger_bytes}")
         print(f"   ledger batches = {self.ledger_batches}")
-        print(f"   keylog lines   = {self.keylog_lines}")
 
 
 def process_ids(device, name: str) -> list:

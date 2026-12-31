@@ -56,7 +56,7 @@ func TestRealGamePrologues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("SSL_read  %s\nSSL_write %s\nkeylog    %s", p.SSLRead, p.SSLWrite, p.Keylog)
+	t.Logf("SSL_read  %s\nSSL_write %s", p.SSLRead, p.SSLWrite)
 
 	// Build 1.460.6033: these are also the bytes the attach helper found in the
 	// running game's MEMORY during live captures ("hook sites match the game in
@@ -66,7 +66,6 @@ func TestRealGamePrologues(t *testing.T) {
 		want := Prologues{
 			SSLRead:  "B8 38 00 00 00 E8 C6 50 1B 00 48 2B E0 45 85 C0",
 			SSLWrite: "B8 38 00 00 00 E8 86 4A 1B 00 48 2B E0 45 85 C0",
-			Keylog:   "40 57 41 55 41 56 41 57 B8 48 00 00 00 E8 FE 44",
 		}
 		if p != want {
 			t.Fatalf("build 1.460.6033 prologues:\n got  %+v\n want %+v", p, want)

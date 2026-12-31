@@ -7,8 +7,8 @@ import (
 	"azoth/capture/internal/hooks"
 )
 
-// A stand-in with the same shape as upstream's address table, with made-up
-// values (the real file is AGPL and is not copied into this repo).
+// A stand-in with the same shape as upstream's address table and key-log hook,
+// with made-up bodies (the real file is AGPL and is not copied into this repo).
 const ledgerStandIn = `(function () {
     const VAS = {
         SSL_read:    '0x1111',
@@ -17,6 +17,28 @@ const ledgerStandIn = `(function () {
     };
 
     const SOMETHING_ELSE = 42;
+
+    function hookSslWrite(addr) {
+        attach(addr);
+    }
+
+    function hookKeylog(addr) {
+        attach(addr, {
+            onEnter: function () { record(); },
+        });
+    }
+
+    const aRead   = nwRva(VAS.SSL_read);
+    const aWrite  = nwRva(VAS.SSL_write);
+    const aKeylog = nwRva(VAS.nss_keylog);
+    report({
+        ssl_read:           aRead.toString(),
+        nss_keylog:         aKeylog.toString(),
+        first16_ssl_read:   nwHexdump(aRead, 16),
+        first16_nss_keylog: nwHexdump(aKeylog, 16),
+    });
+    hookSslWrite(aWrite);
+    hookKeylog(aKeylog);
 })();
 `
 
@@ -45,25 +67,21 @@ func TestPatchCommonJS(t *testing.T) {
 }
 
 func TestPatchLedgerJS(t *testing.T) {
-	a := hooks.Addrs{SSLRead: 0xAAA1, SSLWrite: 0xBBB2, Keylog: 0xCCC3}
+	a := hooks.Addrs{SSLRead: 0xAAA1, SSLWrite: 0xBBB2}
 	got, err := patchLedgerJS(ledgerStandIn, a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"'0xAAA1'", "'0xBBB2'", "'0xCCC3'", "SOMETHING_ELSE = 42"} {
+	for _, want := range []string{"'0xAAA1'", "'0xBBB2'", "SOMETHING_ELSE = 42",
+		"function hookSslWrite(addr)", "hookSslWrite(aWrite);", "first16_ssl_read:   nwHexdump(aRead, 16),"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("patched script is missing %s", want)
 		}
 	}
-	for _, gone := range []string{"0x1111", "0x2222", "0x3333"} {
+	for _, gone := range []string{"0x1111", "0x2222", "0x3333", "nss_keylog", "Keylog", "record()"} {
 		if strings.Contains(got, gone) {
-			t.Errorf("patched script still has the old address %s", gone)
+			t.Errorf("patched script still has %s:\n%s", gone, got)
 		}
-	}
-	// Patching twice must not stack banners or change the table again.
-	again, err := patchLedgerJS(got, a)
-	if err != nil || again != got {
-		t.Errorf("patch is not idempotent (err=%v)", err)
 	}
 }
 
@@ -74,5 +92,13 @@ func TestPatchLedgerJSRefusesUnknownShape(t *testing.T) {
 	two := ledgerStandIn + ledgerStandIn
 	if _, err := patchLedgerJS(two, hooks.Addrs{}); err == nil {
 		t.Fatal("expected an error when the address table appears twice")
+	}
+	noCall := strings.Replace(ledgerStandIn, "    hookKeylog(aKeylog);\n", "", 1)
+	if _, err := patchLedgerJS(noCall, hooks.Addrs{}); err == nil {
+		t.Fatal("expected an error when the key-log hook call is missing")
+	}
+	extraUse := strings.Replace(ledgerStandIn, "const SOMETHING_ELSE = 42;", "const SOMETHING_ELSE = aKeylog;", 1)
+	if _, err := patchLedgerJS(extraUse, hooks.Addrs{}); err == nil {
+		t.Fatal("expected an error when the key-log address is used somewhere else")
 	}
 }

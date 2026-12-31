@@ -31,13 +31,15 @@ method, but it is not a promise. Use an account you are comfortable using.
 
 The app keeps what it does inside the running game small.
 
-Before it places any hook, it checks that the code at each of the three hook
+Before it places any hook, it checks that the code at each of the two hook
 sites in the game's memory matches, byte for byte, the code it found in
 `NewWorld.exe` on disk. If any site differs, it hooks nothing and tells you,
 rather than risk crashing the game.
 
-It then hooks only those three functions (the DTLS read, write and key log)
-through the upstream ledger script. That is all `ledger.bin` needs.
+It then hooks only those two functions (the DTLS read and write) through the
+upstream ledger script. That is all `ledger.bin` needs. The upstream script
+also hooks the TLS key log; the app removes that hook, because nothing reads
+the keys.
 
 It does not load the upstream HTTPS script. That script swaps one of the game's
 internal callback pointers for its own. On Windows the capture closes the game

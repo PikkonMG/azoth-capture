@@ -108,7 +108,7 @@ func TestHookSitesJSONRealGame(t *testing.T) {
 	if err := json.Unmarshal([]byte(text), &sites); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, text)
 	}
-	names := []string{"SSL_read", "SSL_write", "nss_keylog"}
+	names := []string{"SSL_read", "SSL_write"}
 	if len(sites) != len(names) {
 		t.Fatalf("got %d sites, want %d", len(sites), len(names))
 	}

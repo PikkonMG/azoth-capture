@@ -1,12 +1,12 @@
 """Generate the hook signatures used by internal/hooks/hooks.go.
 
-Give it a NewWorld.exe and the virtual addresses of the three functions in THAT
+Give it a NewWorld.exe and the virtual addresses of the two functions in THAT
 exe; it prints a relocation-proof signature for each (rip-relative displacements
 and relative call/branch targets become "??") and proves the signature is unique
 in the exe's .text.
 
     pip install capstone
-    python tools/gen_sigs.py --exe NewWorld.exe --read 0x1478F2E20 --write 0x1478F3460 --keylog 0x1478F39E0
+    python tools/gen_sigs.py --exe NewWorld.exe --read 0x1478F2E20 --write 0x1478F3460
 
 When a game patch changes these functions, find the new addresses (see
 docs/HOOKS.md), run this, and paste the output into hooks.go.
@@ -80,7 +80,7 @@ def find_all(buf, code, mask):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", required=True)
-    for n in ("read", "write", "keylog"):
+    for n in ("read", "write"):
         ap.add_argument("--" + n, required=True, type=lambda v: int(v, 16))
     a = ap.parse_args()
 
@@ -90,7 +90,7 @@ def main():
     tdata = data[traw:traw + tsize]
 
     bad = False
-    for name, va in (("sigSSLRead", a.read), ("sigSSLWrite", a.write), ("sigKeylog", a.keylog)):
+    for name, va in (("sigSSLRead", a.read), ("sigSSLWrite", a.write)):
         off = va - base - tva
         code, mask = make_sig(tdata[off:off + 160])
         hits = find_all(tdata, code, mask)

@@ -127,8 +127,8 @@ func (r *Runner) prepareHooks(exePath string) (hookSetup, error) {
 		return hookSetup{}, fmt.Errorf("this game build (%s) is not supported by this version of Azoth Capture, "+
 			"so nothing was launched: %v. Look for an updated Azoth Capture", build.Version, err)
 	}
-	r.log(fmt.Sprintf("Hooks located by signature: SSL_read 0x%X, SSL_write 0x%X, nss_keylog 0x%X",
-		addrs.SSLRead, addrs.SSLWrite, addrs.Keylog))
+	r.log(fmt.Sprintf("Hooks located by signature: SSL_read 0x%X, SSL_write 0x%X",
+		addrs.SSLRead, addrs.SSLWrite))
 
 	src, err := os.ReadFile(filepath.Join(r.captureDir(), "_dtls_ledger.js"))
 	if err != nil {

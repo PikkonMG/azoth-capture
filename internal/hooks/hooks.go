@@ -1,10 +1,9 @@
-// Package hooks finds, inside NewWorld.exe, the three functions the capture
-// agent hooks: the DTLS read/write plaintext (SSL_read, SSL_write) and the TLS
-// key-log callback (nss_keylog_int).
+// Package hooks finds, inside NewWorld.exe, the two functions the capture
+// agent hooks: the DTLS read/write plaintext (SSL_read, SSL_write).
 //
 // Why this exists: the upstream capture scripts (Aeternum-World) hardcode the
 // addresses of those functions for ONE game build. Every game patch moves them
-// (build 1.460 shifted all three by +0x1640) and a hook placed in the middle of
+// (build 1.460 shifted them by +0x1640) and a hook placed in the middle of
 // an instruction crashes the game. Instead of trusting fixed addresses we look
 // the functions up by their machine code, and refuse to start if we cannot
 // find each of them exactly once.
@@ -38,7 +37,6 @@ type Build struct {
 type Addrs struct {
 	SSLRead  uint64
 	SSLWrite uint64
-	Keylog   uint64
 }
 
 // Signature text: hex bytes, "??" = wildcard. The first 64+ bytes of each
@@ -49,8 +47,6 @@ const (
 		"4C 8D 0D ?? ?? ?? ?? 8D 48 DC 44 8D 42 30 E8 ?? ?? ?? ?? B8 FF FF FF FF 48 83 C4 38 C3 4D 63 C0 4C 8D 4C 24 58"
 	sigSSLWrite = "B8 38 00 00 00 E8 ?? ?? ?? ?? 48 2B E0 45 85 C0 79 ?? BA D0 00 00 00 C7 44 24 20 B2 07 00 00 " +
 		"4C 8D 0D ?? ?? ?? ?? 8D 48 DC 44 8D 42 3F E8 ?? ?? ?? ?? B8 FF FF FF FF 48 83 C4 38 C3 4D 63 C0 4C 8D 4C 24 58"
-	sigKeylog = "40 57 41 55 41 56 41 57 B8 48 00 00 00 E8 ?? ?? ?? ?? 48 2B E0 48 8B 82 98 05 00 00 4D 8B F1 4D 8B F8 " +
-		"4C 8B EA 48 8B F9 48 83 B8 88 03 00 00 00 75 ?? B8 01 00 00 00 48 83 C4 48 41 5F 41 5E 41 5D"
 )
 
 type signature struct {
@@ -118,7 +114,7 @@ func (s signature) find(text []byte) []int {
 	return hits
 }
 
-// resolve looks up the three functions in a code section that starts at
+// resolve looks up the two functions in a code section that starts at
 // virtual address textVA. Each one must be found exactly once.
 func resolve(text []byte, textVA uint64) (Addrs, error) {
 	var out Addrs
@@ -128,7 +124,6 @@ func resolve(text []byte, textVA uint64) (Addrs, error) {
 	}{
 		{parseSig("SSL_read", sigSSLRead), &out.SSLRead},
 		{parseSig("SSL_write", sigSSLWrite), &out.SSLWrite},
-		{parseSig("nss_keylog_int", sigKeylog), &out.Keylog},
 	}
 	var problems []string
 	for _, t := range targets {
@@ -170,7 +165,6 @@ const PrologueLen = 16
 type Prologues struct {
 	SSLRead  string
 	SSLWrite string
-	Keylog   string
 }
 
 // ReadPrologues reads the file bytes at the resolved hook addresses. When the
@@ -190,7 +184,6 @@ func ReadPrologues(exePath string, a Addrs) (Prologues, error) {
 	}{
 		{"SSL_read", a.SSLRead, &p.SSLRead},
 		{"SSL_write", a.SSLWrite, &p.SSLWrite},
-		{"nss_keylog_int", a.Keylog, &p.Keylog},
 	} {
 		if *site.dst, err = prologue(text, textVA, site.va); err != nil {
 			return Prologues{}, fmt.Errorf("%s: %w", site.name, err)

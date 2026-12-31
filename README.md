@@ -120,7 +120,7 @@ gh attestation verify .\AzothCapture.exe --repo KyzaBOY/azoth-capture
 | `internal/capture/` | Starts the installer and the capture; patches the hook script |
 | `internal/capture/embed/install_env.bat` | The installer: everything that gets downloaded |
 | `internal/capture/embed/azoth_run.py` | Small launcher that points the upstream runner at the patched script |
-| `internal/hooks/` | Finds the three game functions we hook, by machine-code signature |
+| `internal/hooks/` | Finds the two game functions we hook, by machine-code signature |
 | `internal/journal/` | The diary (`steps.json`) and its export |
 | `internal/hotkey/` | The F8 hotkey |
 | `internal/needed/` | The one network request |
@@ -138,9 +138,9 @@ your account tokens and TLS keys.
 
 ## Supported game builds
 
-The capture hooks three functions inside `NewWorld.exe`. A game patch moves
+The capture hooks two functions inside `NewWorld.exe`. A game patch moves
 them, and a hook in the wrong place crashes the game, so the app **finds them
-by signature and refuses to start if it cannot find all three exactly once**
+by signature and refuses to start if it cannot find both exactly once**
 ([`docs/HOOKS.md`](docs/HOOKS.md)).
 
 | Game build | Result |

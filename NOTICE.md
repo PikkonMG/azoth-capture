@@ -7,7 +7,7 @@ repository (the tests use made-up stand-ins).
 | Component | License | How it is used |
 |---|---|---|
 | [Aeternum-World](https://github.com/Coldzer0/Aeternum-World) by Coldzer0 (`Tools/nw_capture`) | AGPL-3.0 | The capture engine. Cloned on the user's machine by the installer, pinned to commit `820156dbc44c86c9436af81aa0dba72e94cb636b`, and run as a separate Python process, with one script swapped for the patched copy below. |
-| Patched copy of its `_dtls_ledger.js` | AGPL-3.0 (derivative of the above) | Generated on the user's machine at launch, never distributed by this repo. Only the table of hook addresses differs; see `internal/capture/agent.go`. Corresponding source: the upstream repo plus that function. |
+| Patched copy of its `_dtls_ledger.js` | AGPL-3.0 (derivative of the above) | Generated on the user's machine at launch, never distributed by this repo. Only the table of hook addresses differs, and the key-log hook is removed; see `internal/capture/agent.go`. Corresponding source: the upstream repo plus that function. |
 | NW Capture App by Potz | MIT | Inspiration for the original GUI. No code from it is included. |
 | [Frida](https://frida.re) | wxWindows Library Licence | Installed from PyPI by the installer. |
 | Python 3.12 (embeddable) | PSF | Downloaded from python.org by the installer. |

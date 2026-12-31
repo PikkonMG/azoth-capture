@@ -32,7 +32,7 @@ type hookSite struct {
 	Bytes string `json:"bytes"`
 }
 
-// hookSitesJSON describes the three hook sites for the attach helper.
+// hookSitesJSON describes the two hook sites for the attach helper.
 func hookSitesJSON(exePath string, a hooks.Addrs) (string, error) {
 	p, err := hooks.ReadPrologues(exePath, a)
 	if err != nil {
@@ -41,7 +41,6 @@ func hookSitesJSON(exePath string, a hooks.Addrs) (string, error) {
 	b, err := json.Marshal([]hookSite{
 		{"SSL_read", fmt.Sprintf("0x%X", a.SSLRead), p.SSLRead},
 		{"SSL_write", fmt.Sprintf("0x%X", a.SSLWrite), p.SSLWrite},
-		{"nss_keylog", fmt.Sprintf("0x%X", a.Keylog), p.Keylog},
 	})
 	return string(b), err
 }
